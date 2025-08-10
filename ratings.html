@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Shooting Game - Rate Us</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #111;
+    color: #0ff;
+    margin: 0; padding: 20px;
+  }
+  nav {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  nav a {
+    color: #0ff;
+    text-decoration: none;
+    margin: 0 15px;
+    font-weight: bold;
+  }
+  nav a:hover {
+    text-decoration: underline;
+  }
+  .container {
+    max-width: 600px;
+    margin: auto;
+    background: #222;
+    padding: 20px;
+    border-radius: 8px;
+  }
+  label {
+    display: block;
+    margin: 10px 0 5px;
+  }
+  input, select, textarea {
+    width: 100%;
+    padding: 8px;
+    border-radius: 6px;
+    border: none;
+    font-size: 16px;
+    font-family: inherit;
+    resize: vertical;
+  }
+  button {
+    margin-top: 15px;
+    padding: 10px 20px;
+    font-size: 18px;
+    background: #0ff;
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  button:hover {
+    background: #0cc;
+  }
+  #ratingsList {
+    margin-top: 30px;
+    color: #0f0;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .rating-entry {
+    border-bottom: 1px solid #0ff;
+    padding: 8px 0;
+  }
+  .rating-stars {
+    font-size: 20px;
+    color: gold;
+  }
+  .rating-comment {
+    margin-top: 4px;
+    white-space: pre-wrap;
+  }
+  #highestScoreDisplay {
+    font-weight: bold;
+    font-size: 20px;
+    margin-bottom: 15px;
+    color: #ff0;
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="index.html">Home</a>
+  <a href="game.html">Play Game</a>
+  <a href="ratings.html">Rate Game</a>
+</nav>
+
+<div class="container">
+  <h1>Rate the Shooting Game</h1>
+
+  <div id="highestScoreDisplay"></div>
+
+  <form id="ratingForm">
+    <label for="name">Your Name:</label>
+    <input type="text" id="name" maxlength="30" required placeholder="Enter your name" />
+
+    <label for="stars">Your Rating:</label>
+    <select id="stars" required>
+      <option value="" disabled selected>Select stars</option>
+      <option value="5">★★★★★ (5)</option>
+      <option value="4">★★★★ (4)</option>
+      <option value="3">★★★ (3)</option>
+      <option value="2">★★ (2)</option>
+      <option value="1">★ (1)</option>
+    </select>
+
+    <label for="comment">Your Comments (optional):</label>
+    <textarea id="comment" rows="4" maxlength="200" placeholder="Write your feedback here..."></textarea>
+
+    <button type="submit">Submit Rating</button>
+  </form>
+
+  <div id="ratingsList"></div>
+</div>
+
+<script>
+const API_URL = "http://localhost:3000/reviews";
+
+async function fetchRatings() {
+  try {
+    const res = await fetch(API_URL);
+    const reviews = await res.json();
+    displayRatings(reviews);
+  } catch (err) {
+    document.getElementById("ratingsList").innerText = "Failed to load reviews.";
+  }
+}
+
+function displayRatings(reviews) {
+  const container = document.getElementById("ratingsList");
+  container.innerHTML = "";
+  if(reviews.length === 0){
+    container.innerText = "No reviews yet.";
+    return;
+  }
+  reviews.forEach(r => {
+    const div = document.createElement("div");
+    div.classList.add("rating-entry");
+    div.innerHTML = `
+      <strong>${escapeHTML(r.name)}</strong> &nbsp; 
+      <span class="rating-stars">${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)}</span> <br/>
+      <div class="rating-comment">${escapeHTML(r.comment || "")}</div>
+      <small style="color:#666;">${new Date(r.date).toLocaleString()}</small>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// Simple escape to prevent HTML injection
+function escapeHTML(text) {
+  return text.replace(/[&<>"']/g, m => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  })[m]);
+}
+
+document.getElementById("ratingForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = document.getElementById("name").value.trim();
+  const stars = document.getElementById("stars").value;
+  const comment = document.getElementById("comment").value.trim();
+
+  if (!name || !stars) {
+    alert("Please enter your name and rating stars.");
+    return;
+  }
+
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ name, stars, comment })
+    });
+    const data = await res.json();
+    if(res.ok){
+      alert("Thanks for your review!");
+      document.getElementById("ratingForm").reset();
+      fetchRatings();
+    } else {
+      alert("Failed to submit: " + (data.error || "Unknown error"));
+    }
+  } catch(err) {
+    alert("Network error while submitting review.");
+  }
+});
+
+// Show highest score saved in localStorage from game.html
+function showHighestScore() {
+  const hs = localStorage.getItem("shootingGameHighScore") || 0;
+  const disp = document.getElementById("highestScoreDisplay");
+  disp.innerText = `Highest Score Achieved: ${hs}`;
+}
+
+showHighestScore();
+fetchRatings();
+</script>
+
+</body>
+</html>
